@@ -961,10 +961,18 @@ class JanelaPrincipal(QMainWindow):
         if self._salvar_bloqueado(aba):  # também pelo Ctrl+S
             aba.toast("Documento assinado: não é possível salvar com páginas giradas ou texto destacado", 3000)
             return None
-        destino, _ = QFileDialog.getSaveFileName(self, "Salvar uma Cópia", str(aba.doc.caminho),
-                                                 "Documentos PDF (*.pdf)")
-        if not destino:
+        # com alterações (página excluída, girada, destaques, edições) pergunta antes se
+        # grava no próprio PDF - como na assinatura; sem alterações, só a cópia faz sentido
+        escolha = self._perguntar_destino_salvar(aba) if self._pendencias(aba) else "copia"
+        if escolha is None:
             return None
+        if escolha == "atual":
+            destino = str(aba.doc.caminho)
+        else:
+            destino, _ = QFileDialog.getSaveFileName(self, "Salvar uma Cópia", str(aba.doc.caminho),
+                                                     "Documentos PDF (*.pdf)")
+            if not destino:
+                return None
         # grava o documento como está na tela (páginas giradas e destaques incluídos)
         rotacoes = aba.visualizador.rotacoes()
         editado = bool(rotacoes or aba.doc.destaques_editados)
@@ -984,6 +992,33 @@ class JanelaPrincipal(QMainWindow):
         if aba:
             aba.toast("Documento salvo" if mesmo_arquivo else "Cópia salva")
         return aba
+
+    def _perguntar_destino_salvar(self, aba) -> str | None:
+        """'atual' (grava por cima do PDF aberto), 'copia' (escolhe outro arquivo) ou
+        None = cancelado. Mesmo visual da pergunta ao salvar o documento assinado."""
+        caixa = QMessageBox(self)
+        caixa.setWindowTitle("Salvar Documento")
+        caixa.setIcon(QMessageBox.NoIcon)
+        caixa.setText(f"Como deseja salvar as alterações do documento <b>{aba.doc.nome}</b> ?<br><br>"
+                      "<b>Atualizar PDF Atual</b>: grava as alterações no próprio arquivo.<br>"
+                      "<b>Salvar uma Cópia</b>: grava as alterações em outro arquivo.")
+        atualizar = caixa.addButton("Atualizar PDF Atual", QMessageBox.AcceptRole)
+        copia = caixa.addButton("Salvar uma Cópia", QMessageBox.AcceptRole)
+        cancelar = caixa.addButton("Cancelar", QMessageBox.RejectRole)
+        for botao, nome in ((atualizar, "primario"), (copia, "fechar"), (cancelar, "perigo")):
+            botao.setObjectName(nome)
+            botao.setCursor(Qt.PointingHandCursor)
+            botao.style().unpolish(botao)  # reaplica o QSS com o novo objectName
+            botao.style().polish(botao)
+        caixa.setDefaultButton(atualizar)
+        caixa.setEscapeButton(cancelar)
+        caixa.exec()
+        clicado = caixa.clickedButton()
+        if clicado is atualizar:
+            return "atual"
+        if clicado is copia:
+            return "copia"
+        return None
 
     def salvar_como_alterado(self, aba=None):
         """PDF assinado com alterações (páginas giradas, destaques): grava uma CÓPIA

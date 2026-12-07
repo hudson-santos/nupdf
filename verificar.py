@@ -521,6 +521,22 @@ def main() -> int:
                 dd[pagina].get_pixmap(dpi=110).save(str(pasta / f"gui_{nome_pdf}.png"))
             checar(f"aba reaberta com painel de assinaturas ({nome_pdf})",
                    jan.aba_atual() is not None and jan.aba_atual().painel == "assinaturas")
+
+        # excluir página + Salvar -> "Atualizar PDF Atual" grava no próprio arquivo (sem diálogo de arquivo)
+        dexc = pymupdf.open()
+        for _ in range(3):
+            dexc.new_page()
+        dexc.save(str(pasta / "excluir.pdf"))
+        aba = jan.abrir_arquivo(str(pasta / "excluir.pdf"))
+        app.processEvents()
+        jan._confirmar_exclusao = lambda i: True
+        jan.excluir_pagina(aba, 1)
+        QMessageBox.exec = lambda caixa: next(
+            b for b in caixa.buttons() if b.text() == "Atualizar PDF Atual").click()
+        salva = jan.salvar_copia()
+        QMessageBox.exec = exec_original
+        checar("excluir página + Atualizar PDF Atual", salva is not None
+               and pymupdf.open(str(pasta / "excluir.pdf")).page_count == 2 and not jan._pendencias(salva))
         jan.close()
     except Exception:
         traceback.print_exc()

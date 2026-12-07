@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.5] - 2026-12-07
+
+### Changed
+- Salvar com alterações pendentes (página excluída, girada ou reordenada, destaques, edições do
+  Editor de PDF): pergunta antes, como na assinatura, entre "Atualizar PDF Atual" (grava no
+  próprio arquivo) e "Salvar uma Cópia" (escolhe outro arquivo). Sem alterações, continua
+  abrindo direto a janela de cópia.
+
 ## [1.26.4] - 2026-11-10
 
 ### Changed
