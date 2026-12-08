@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.1] - 2026-12-08
+
+### Changed
+- Site (https://nupdf.com.br): botão "Baixar para Linux" ao lado do "Baixar para Windows" e
+  textos que citam o Linux (certificado A1 ou A3 no Windows, A1 no Linux).
+- README com o link do site.
+
 ## [1.27.0] - 2026-12-08
 
 ### Added

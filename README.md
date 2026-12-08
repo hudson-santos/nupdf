@@ -3,6 +3,8 @@
 Leitor de PDF leve para uso corporativo interno: **ler**, **copiar dados** e
 **assinar digitalmente no padrão ICP-Brasil** - sem o peso do Adobe Reader.
 
+Site e download (Windows e Linux): https://nupdf.com.br
+
 ## Funcionalidades
 
 - **Leitura**: abas, miniaturas, zoom (Ctrl + roda), ajuste à largura/página,
