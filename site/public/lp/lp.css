@@ -76,6 +76,10 @@ header nav { display: flex; gap: 28px; margin-left: auto; }
 header nav a { font-weight: 500; color: var(--ink-2); font-size: 0.95rem; transition: color .2s; }
 header nav a:hover { color: var(--g-700); }
 .cta { padding: 10px 20px; font-size: 0.92rem; }
+.acoes { display: flex; gap: 10px; align-items: center; }
+.acoes .btn { gap: 0; }
+.so-largo { white-space: pre; }
+@media (max-width: 560px) { .so-largo { display: none; } .acoes { gap: 8px; } }
 @media (max-width: 860px) { header nav { display: none; } }
 @media (max-width: 420px) { .cta { padding: 9px 14px; font-size: 0.85rem; } .marca { font-size: 1.4rem; } }
 

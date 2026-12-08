@@ -8,6 +8,8 @@
 // (publicado pelo instalador\publicar.ps1 a cada versão) - não é preciso
 // republicar o site a cada versão.
 const DOWNLOAD = 'https://arquivos.nukt.com.br/atualizacoes/nupdf/Instalador.exe';
+// pacote .deb da última versão (Zorin OS 18 / Ubuntu 24.04), também publicado pelo publicar.ps1
+const DOWNLOAD_LINUX = 'https://arquivos.nukt.com.br/atualizacoes/nupdf/nupdf_amd64.deb';
 const year = new Date().getFullYear();
 ---
 
@@ -50,7 +52,10 @@ const year = new Date().getFullYear();
 <header>
   <div class="container bar">
     <a href="#top" class="logo" aria-label="NuPDF"><span class="marca">nupdf<span class="ponto-marca">.</span></span></a>
-    <a class="btn btn-primary cta" href={DOWNLOAD}>Baixar para Windows</a>
+    <div class="acoes">
+      <a class="btn btn-ghost cta" href={DOWNLOAD_LINUX}><span class="so-largo">Baixar para </span>Linux</a>
+      <a class="btn btn-primary cta" href={DOWNLOAD}><span class="so-largo">Baixar para </span>Windows</a>
+    </div>
   </div>
 </header>
 
