@@ -1,13 +1,18 @@
-"""Diálogo de configuração da assinatura digital (certificados instalados no Windows)."""
+"""Diálogo de configuração da assinatura digital: certificados instalados no Windows
+ou, no Linux, certificado A1 em arquivo (.pfx/.p12) com a senha."""
+
+import sys
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QFrame, QGroupBox,
-                               QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QGroupBox,
+                               QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout)
 
 from . import ui
+from .assinatura import arquivo
 from .assinatura.assinador import ConfigAssinatura
-from .assinatura.certificado import InfoCertificado
+from .assinatura.certificado import ErroCertificado, InfoCertificado
 from .assinatura.windows import CertificadoWindows, listar_certificados
 from .config import Config
 
@@ -69,10 +74,15 @@ class DialogoAssinatura(QDialog):
         titulo.setStyleSheet("font-size: 17px; font-weight: 700;")
         lay.addWidget(titulo)
 
-        # certificado: lista dos instalados no Windows (repositório Pessoal)
+        # certificado: lista dos instalados no Windows (repositório Pessoal) ou,
+        # no Linux, o arquivo .pfx do certificado A1 com a senha
+        self._linux = sys.platform != "win32"
+        self._arquivo: arquivo.CertificadoArquivo | None = None
         grupo = QGroupBox("Certificado digital")
         gl = QVBoxLayout(grupo)
         gl.setSpacing(8)
+        if self._linux:
+            self._montar_arquivo(gl)
         linha = QHBoxLayout()
         self.lista = QComboBox()
         # seleção só por clique: o campo inteiro abre a lista (sem digitação/busca)
@@ -84,7 +94,8 @@ class DialogoAssinatura(QDialog):
         atualizar.clicked.connect(lambda: self._carregar_lista())
         linha.addWidget(self.lista, 1)
         linha.addWidget(atualizar)
-        gl.addLayout(linha)
+        if not self._linux:
+            gl.addLayout(linha)
         self.aviso = QLabel()
         self.aviso.setObjectName("sub3")
         self.aviso.setWordWrap(True)
@@ -123,7 +134,77 @@ class DialogoAssinatura(QDialog):
         botoes.addWidget(cancelar)
         botoes.addWidget(self.ok)
         lay.addLayout(botoes)
-        self._carregar_lista(certificados)
+        if self._linux:
+            self.aviso.hide()
+            self._validar()
+        else:
+            self._carregar_lista(certificados)
+
+    # ------------------------------------------------------------------ certificado A1 (Linux)
+    def _montar_arquivo(self, gl: QVBoxLayout):
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(8)
+        linha = QHBoxLayout()
+        self.caminho = QLineEdit(self.config.get("assinatura/arquivo", ""))
+        self.caminho.setPlaceholderText("Arquivo do certificado A1 (.pfx ou .p12)")
+        self.caminho.textChanged.connect(self._arquivo_alterado)
+        escolher = QPushButton("Escolher...")
+        escolher.setObjectName("fechar")
+        escolher.setCursor(Qt.PointingHandCursor)
+        escolher.clicked.connect(self._escolher_arquivo)
+        linha.addWidget(self.caminho, 1)
+        linha.addWidget(escolher)
+        form.addRow("Arquivo:", linha)
+        linha_senha = QHBoxLayout()
+        self.senha = QLineEdit()
+        self.senha.setEchoMode(QLineEdit.Password)
+        self.senha.setPlaceholderText("Senha do certificado")
+        self.senha.textChanged.connect(self._arquivo_alterado)
+        self.senha.returnPressed.connect(self._abrir_arquivo)
+        abrir = QPushButton("Abrir Certificado")
+        abrir.setObjectName("fechar")
+        abrir.setCursor(Qt.PointingHandCursor)
+        abrir.clicked.connect(self._abrir_arquivo)
+        linha_senha.addWidget(self.senha, 1)
+        linha_senha.addWidget(abrir)
+        form.addRow("Senha:", linha_senha)
+        gl.addLayout(form)
+        nota = QLabel("A senha não é gravada: é pedida a cada assinatura.")
+        nota.setObjectName("sub3")
+        gl.addWidget(nota)
+
+    def _escolher_arquivo(self):
+        inicio = self.caminho.text() or str(Path.home())
+        caminho, _ = QFileDialog.getOpenFileName(self, "Certificado Digital A1", inicio,
+                                                 f"Certificado A1 ({' '.join(arquivo.EXTENSOES)})")
+        if caminho:
+            self.caminho.setText(caminho)
+            self.senha.setFocus()
+
+    def _arquivo_alterado(self):
+        self._arquivo = None
+        self.cartao.hide()
+        self._validar()
+
+    def _abrir_arquivo(self):
+        caminho = self.caminho.text().strip()
+        if not caminho:
+            return
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            cert = arquivo.abrir(caminho, self.senha.text())
+            if not arquivo.serve_para_assinar(cert.der):
+                raise ErroCertificado("Este certificado não serve para assinatura digital.")
+            self._arquivo = cert
+            self.cartao.mostrar(cert.info)
+        except ErroCertificado as e:
+            self._arquivo = None
+            self.cartao.mostrar(None, str(e))
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        self._validar()
 
     # ------------------------------------------------------------------ certificado
     def _carregar_lista(self, todos: list[CertificadoWindows] | None = None):
@@ -165,16 +246,22 @@ class DialogoAssinatura(QDialog):
 
     # ------------------------------------------------------------------ resultado
     def _validar(self):
-        c = self._atual()
+        c = self._arquivo if self._linux else self._atual()
         self.ok.setEnabled(c is not None and not c.info.expirado)
 
     def _aceitar(self):
         c = self.config
-        c.set("assinatura/certificado", self._atual().impressao)
+        if self._linux:
+            c.set("assinatura/arquivo", self._arquivo.caminho)  # a senha nunca é gravada
+        else:
+            c.set("assinatura/certificado", self._atual().impressao)
         c.set("assinatura/visivel", self.rb_visivel.isChecked())
         self.accept()
 
     def config_assinatura(self) -> ConfigAssinatura:
+        if self._linux:
+            return ConfigAssinatura(self._arquivo.info, pfx=self._arquivo.caminho, senha_pfx=self.senha.text(),
+                                    visivel=self.rb_visivel.isChecked())
         cert = self._atual()
         return ConfigAssinatura(
             cert.info,

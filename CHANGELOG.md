@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.27.0] - 2026-12-08
+
+### Added
+- Versão para Linux (Zorin OS 18 / Ubuntu 24.04): pacote nupdf_X.Y.Z_amd64.deb, que instala o
+  NuPDF em /opt/nupdf, no menu de aplicativos e em "Abrir com" para PDF, com "Juntar PDFs com
+  NuPDF" para vários PDFs selecionados. Download em
+  https://arquivos.nukt.com.br/atualizacoes/nupdf/nupdf_amd64.deb.
+- Linux: assinatura digital com certificado A1 em arquivo (.pfx/.p12) e a senha, que não é
+  gravada; a cadeia ICP-Brasil vai embutida na assinatura, como no Windows.
+- Linux: atualização automática - o NuPDF baixa a versão nova sozinho e, ao clicar no aviso,
+  o sistema pede a senha e o NuPDF é reaberto já atualizado.
+
+### Changed
+- Publicação de cada versão também gera e envia o pacote .deb ao Cloudflare R2 (bloco "linux"
+  no versao.json, ignorado pelo NuPDF do Windows).
+
 ## [1.26.5] - 2026-12-07
 
 ### Changed

@@ -96,7 +96,7 @@ class DialogoAtualizacao(QDialog):
         logo = QLabel()
         logo.setPixmap(pixmap_logo(48))
         cab.addWidget(logo)
-        nome = QLabel(f"{NOME_APP} para Windows")
+        nome = QLabel(f"{NOME_APP} para {'Linux' if atu.LINUX else 'Windows'}")
         nome.setStyleSheet("font-size: 18px; font-weight: 700;")
         cab.addWidget(nome, 1)
         lay.addLayout(cab)
@@ -250,7 +250,8 @@ class DialogoAtualizacao(QDialog):
     def _baixado(self, caminho):
         self._download = None
         self._estado("Instalando a atualização…",
-                     "O NuPDF será fechado e reaberto automaticamente ao final da instalação.",
+                     "O NuPDF será fechado e reaberto automaticamente ao final da instalação."
+                     + ("\n\nO sistema pedirá a sua senha para instalar." if atu.LINUX else ""),
                      barra=100)
         try:
             atu.executar_instalador(caminho)

@@ -2,8 +2,9 @@
 
 Gera assinaturas PAdES-B-B (ou B-T quando há carimbo de tempo) com um
 certificado ICP-Brasil instalado no Windows (a chave privada não sai do
-sistema - ver windows.py), no formato aceito pelo Verificador de
-Conformidade do ITI (validar.iti.gov.br).
+sistema - ver windows.py) ou, no Linux, um certificado A1 em arquivo .pfx
+(ver arquivo.py), no formato aceito pelo Verificador de Conformidade do ITI
+(validar.iti.gov.br).
 """
 
 import os
@@ -33,6 +34,9 @@ class ConfigAssinatura:
     # certificado do repositório do Windows
     impressao: str = ""             # SHA-1 (hex) do certificado
     der: bytes = b""
+    # ou certificado A1 em arquivo (Linux): caminho do .pfx e senha (só em memória)
+    pfx: str = ""
+    senha_pfx: str = field(default="", repr=False)
     # aparência / metadados
     motivo: str = ""
     local: str = ""
@@ -150,6 +154,9 @@ def _nome_campo(reader: PdfFileReader) -> str:
 
 
 def _assinante(cfg: ConfigAssinatura):
+    if cfg.pfx:
+        from . import arquivo
+        return arquivo.assinante_pyhanko(cfg.pfx, cfg.senha_pfx)
     from .windows import assinante_pyhanko
     if not cfg.impressao or not cfg.der:
         raise ErroAssinatura("Nenhum certificado digital selecionado.")

@@ -1,0 +1,5 @@
+#!/bin/sh
+# NuPDF - lançador (pacote .deb). Usa o python3 do sistema; as bibliotecas do
+# NuPDF ficam em /opt/nupdf/lib (o main.py as coloca no caminho de importação).
+# -s: ignora pacotes instalados pelo usuário (pip --user), que poderiam conflitar.
+exec /usr/bin/python3 -s /opt/nupdf/main.py "$@"

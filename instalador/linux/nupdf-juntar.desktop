@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Juntar PDFs com NuPDF
+Comment=Junta os PDFs selecionados num só arquivo
+Exec=nupdf --juntar %F
+Icon=nupdf
+Terminal=false
+MimeType=application/pdf;
+NoDisplay=true
+StartupNotify=true

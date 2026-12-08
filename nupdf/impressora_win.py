@@ -14,7 +14,10 @@ Tudo por ctypes, sem dependências; só no Windows.
 """
 
 import ctypes
-from ctypes import wintypes
+import sys
+
+if sys.platform == "win32":
+    from ctypes import wintypes
 
 # DEVMODEW: deslocamentos (bytes) dos campos usados - estrutura documentada do Windows
 _DM_FIELDS = 72
@@ -71,22 +74,21 @@ if _winspool is not None:
                                                                           wintypes.UINT, wintypes.DWORD]
 
 
-class _DOCINFOW(ctypes.Structure):
-    _fields_ = [("cbSize", ctypes.c_int), ("lpszDocName", wintypes.LPCWSTR), ("lpszOutput", wintypes.LPCWSTR),
-                ("lpszDatatype", wintypes.LPCWSTR), ("fwType", wintypes.DWORD)]
+if _winspool is not None:
+    class _DOCINFOW(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_int), ("lpszDocName", wintypes.LPCWSTR), ("lpszOutput", wintypes.LPCWSTR),
+                    ("lpszDatatype", wintypes.LPCWSTR), ("fwType", wintypes.DWORD)]
 
+    class _BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [("biSize", wintypes.DWORD), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
+                    ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                    ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", ctypes.c_long),
+                    ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", wintypes.DWORD),
+                    ("biClrImportant", wintypes.DWORD)]
 
-class _BITMAPINFOHEADER(ctypes.Structure):
-    _fields_ = [("biSize", wintypes.DWORD), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
-                ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
-                ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", ctypes.c_long),
-                ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", wintypes.DWORD),
-                ("biClrImportant", wintypes.DWORD)]
-
-
-class _PRINTER_INFO_5(ctypes.Structure):
-    _fields_ = [("pPrinterName", wintypes.LPWSTR), ("pPortName", wintypes.LPWSTR), ("Attributes", wintypes.DWORD),
-                ("DeviceNotSelectedTimeout", wintypes.DWORD), ("TransmissionRetryTimeout", wintypes.DWORD)]
+    class _PRINTER_INFO_5(ctypes.Structure):
+        _fields_ = [("pPrinterName", wintypes.LPWSTR), ("pPortName", wintypes.LPWSTR), ("Attributes", wintypes.DWORD),
+                    ("DeviceNotSelectedTimeout", wintypes.DWORD), ("TransmissionRetryTimeout", wintypes.DWORD)]
 
 
 def disponivel() -> bool:

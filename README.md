@@ -40,6 +40,21 @@ Painel de Controle → Programas e Recursos) → **NuPDF** → Desinstalar. Remo
 a pasta `C:\NuPDF`, os atalhos e o registro em "Abrir com"; as preferências
 do usuário (`%APPDATA%\NuPDF`) são mantidas.
 
+### Linux (Zorin OS 18 / Ubuntu 24.04)
+
+Pacote `nupdf_X.Y.Z_amd64.deb`: dois cliques (Software do Zorin) ou
+`sudo apt install ./nupdf_X.Y.Z_amd64.deb`. Instala em `/opt/nupdf`, com o
+comando `nupdf`, o NuPDF no menu e em "Abrir com" para PDF, e "Juntar PDFs com
+NuPDF" em "Abrir com outro aplicativo" (com vários PDFs selecionados). Usa o
+Python do sistema (3.12); as dependências vêm no próprio pacote. Preferências em
+`~/.config/NuPDF`. No Linux a assinatura usa o certificado A1 em arquivo
+(`.pfx`/`.p12`) com a senha; não há Impressora NuPDF (o sistema já imprime em
+PDF). Para remover: `sudo apt remove nupdf`.
+
+Download da última versão: `https://arquivos.nukt.com.br/atualizacoes/nupdf/nupdf_amd64.deb`.
+Atualização: o NuPDF baixa a versão nova sozinho e mostra o aviso no topo; ao
+clicar, o sistema pede a senha e o NuPDF é reaberto já atualizado.
+
 ## Desenvolvimento
 
 ```
@@ -57,3 +72,5 @@ Cloudflare R2 (`https://arquivos.nukt.com.br/atualizacoes/nupdf/`, com o
 `Versão - [X.Y.Z]` só cria a Release no GitHub. O `Instalador.exe` é a janela de instalação própria
 (`instalador/Setup.cs`) com o motor do Inno Setup (`Instalador.iss`) embutido;
 para gerar localmente: `powershell -ExecutionPolicy Bypass -File instalador\compilar_instalador.ps1`.
+Pacote Linux (gerado no próprio Windows, sem ferramentas do Debian):
+`venv\Scripts\python.exe instalador\linux\compilar_deb.py` → `build\linux\nupdf_X.Y.Z_amd64.deb`.

@@ -11,12 +11,16 @@ arquivo"); lá o NuPDF abre a janela do sistema "Como você deseja abrir este
 arquivo?" (SHOpenWithDialog), com o NuPDF na lista e a caixa "Sempre usar este
 aplicativo" - a escolha é gravada pelo próprio Windows. Se ela não resolver, o
 botão passa a abrir as Configurações.
+
+No Linux (Zorin OS/Ubuntu) é simples: o padrão é o arquivo nupdf.desktop
+(instalado pelo pacote .deb) e o próprio NuPDF o define pelo xdg-mime.
 """
 
 import ctypes
 import os
+import subprocess
 import sys
-from ctypes import wintypes
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
@@ -29,6 +33,7 @@ _CAPACIDADES = "Software\\NuPDF\\Capabilities"
 _ASSOCSTR_EXECUTABLE = 2
 _ASSOCSTR_FRIENDLYAPPNAME = 4
 _ASSOCSTR_PROGID = 20
+DESKTOP = "nupdf.desktop"  # Linux: atalho do NuPDF instalado pelo pacote .deb
 
 
 def _assoc(tipo: int) -> str:
@@ -43,8 +48,30 @@ def _assoc(tipo: int) -> str:
     return ""
 
 
+def _xdg_mime(*args: str) -> str:
+    try:
+        return subprocess.run(["xdg-mime", *args], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _desktop_instalado() -> bool:
+    """Linux: o nupdf.desktop existe em alguma pasta de aplicativos (XDG)."""
+    pastas = [os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")]
+    pastas += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    return any((Path(p) / "applications" / DESKTOP).is_file() for p in pastas if p)
+
+
+def definir_padrao_linux() -> bool:
+    """Linux: grava o NuPDF como padrão para PDF (mimeapps.list do usuário)."""
+    _xdg_mime("default", DESKTOP, "application/pdf")
+    return e_padrao() is True
+
+
 def e_padrao() -> bool | None:
-    """True/False no Windows; None quando não dá para saber (outro sistema)."""
+    """True/False; None quando não dá para saber (Linux sem o NuPDF instalado, outro sistema)."""
+    if sys.platform.startswith("linux"):
+        return _xdg_mime("query", "default", "application/pdf") == DESKTOP if _desktop_instalado() else None
     if sys.platform != "win32":
         return None
     if _assoc(_ASSOCSTR_PROGID).lower() in PROGIDS_NUPDF:
@@ -54,6 +81,8 @@ def e_padrao() -> bool | None:
 
 def leitor_atual() -> str:
     """Nome amigável do leitor de PDF padrão atual (vazio se nenhum)."""
+    if sys.platform != "win32":
+        return _xdg_mime("query", "default", "application/pdf").removesuffix(".desktop")
     return _assoc(_ASSOCSTR_FRIENDLYAPPNAME)
 
 
@@ -85,8 +114,12 @@ def windows_10() -> bool:
         return False
 
 
-class _OPENASINFO(ctypes.Structure):
-    _fields_ = [("pcszFile", wintypes.LPCWSTR), ("pcszClass", wintypes.LPCWSTR), ("oaifInFlags", ctypes.c_int)]
+if sys.platform == "win32":
+    from ctypes import wintypes
+
+    class _OPENASINFO(ctypes.Structure):
+        _fields_ = [("pcszFile", wintypes.LPCWSTR), ("pcszClass", wintypes.LPCWSTR),
+                    ("oaifInFlags", ctypes.c_int)]
 
 
 _OAIF_ALLOW_REGISTRATION = 0x01  # mostra a caixa "Sempre usar este aplicativo..."
@@ -137,7 +170,10 @@ class DialogoLeitorPadrao(QDialog):
         atual = leitor_atual()
         agora = f"Hoje os arquivos PDF abrem no <b>{atual}</b>. " if atual and atual != "NuPDF" else ""
         self._win10 = windows_10()
-        if self._win10:
+        self._linux = sys.platform != "win32"
+        if self._linux:
+            explicacao = "Clique em <b>Definir como Padrão</b>: os arquivos PDF passam a abrir no NuPDF."
+        elif self._win10:
             explicacao = ("Clique em <b>Definir como Padrão</b>, escolha <b>NuPDF</b> na janela do Windows, "
                           "marque <b>Sempre usar este aplicativo para abrir arquivos .pdf</b> e clique em <b>OK</b>.")
         else:
@@ -173,6 +209,15 @@ class DialogoLeitorPadrao(QDialog):
         self._abriu_configuracoes = False
 
     def _definir(self):
+        if self._linux:
+            if definir_padrao_linux():
+                self.accept()
+            else:
+                self.pendente.setText("Não foi possível definir o NuPDF como leitor padrão. Clique com o "
+                                      "botão direito num PDF > Propriedades > Abrir com > NuPDF > Definir "
+                                      "como padrão.")
+                self.pendente.show()
+            return
         if self._win10 and not self._tentou_abrir_com:
             self._tentou_abrir_com = True
             if abrir_com_do_windows(int(self.winId())):

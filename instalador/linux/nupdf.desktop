@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=NuPDF
+GenericName=Leitor de PDF
+Comment=Leia, copie e assine PDFs com certificado ICP-Brasil
+Exec=nupdf %F
+Icon=nupdf
+Terminal=false
+MimeType=application/pdf;
+Categories=Office;Viewer;
+Keywords=pdf;assinatura;assinar;icp-brasil;certificado;juntar;
+StartupNotify=true
+Actions=juntar;
+
+[Desktop Action juntar]
+Name=Juntar PDFs
+Exec=nupdf --juntar

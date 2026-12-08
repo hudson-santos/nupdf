@@ -33,9 +33,11 @@ execute por conta própria, mesmo que a mudança pareça pronta para liberar.
 5b. Compile e publique o instalador no Cloudflare R2 (o GitHub Actions não
    compila mais nada):
    `powershell -ExecutionPolicy Bypass -File instalador\publicar.ps1`
-   Compila o `Instalador.exe` localmente, gera o `versao.json` (novidades da
-   seção da versão no CHANGELOG) e envia `Instalador-X.Y.Z.exe`,
-   `Instalador.exe` e `versao.json` para
+   Compila o `Instalador.exe` e o pacote Linux `nupdf_X.Y.Z_amd64.deb`
+   (`instalador\linux\compilar_deb.py`) localmente, gera o `versao.json`
+   (novidades da seção da versão no CHANGELOG; bloco `linux` com o .deb) e envia
+   `Instalador-X.Y.Z.exe`, `Instalador.exe`, `nupdf_X.Y.Z_amd64.deb`,
+   `nupdf_amd64.deb` e `versao.json` para
    `https://arquivos.nukt.com.br/atualizacoes/nupdf/` (bucket `nds`) - é de lá
    que os NuPDF instalados se atualizam. Precisa vir ANTES do push: o workflow
    anexa à Release o instalador baixado do R2. Se falhar (ex.: login do

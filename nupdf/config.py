@@ -1,7 +1,8 @@
-"""Preferências do usuário (arquivo INI em %APPDATA%\\NuPDF)."""
+"""Preferências do usuário (arquivo INI em %APPDATA%\\NuPDF; no Linux, ~/.config/NuPDF)."""
 
 import json
 import os
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
@@ -10,7 +11,11 @@ MAX_RECENTES = 12
 
 
 def pasta_dados() -> Path:
-    base = Path(os.environ.get("APPDATA") or Path.home()) / "NuPDF"
+    """%APPDATA%\\NuPDF no Windows; ~/.config/NuPDF no Linux (padrão XDG)."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA") or Path.home()) / "NuPDF"
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "NuPDF"
     base.mkdir(parents=True, exist_ok=True)
     return base
 

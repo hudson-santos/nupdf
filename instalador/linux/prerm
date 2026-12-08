@@ -1,0 +1,5 @@
+#!/bin/sh
+# Remove os .pyc gerados pelo postinst (não fazem parte do pacote).
+set -e
+find /opt/nupdf -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+exit 0

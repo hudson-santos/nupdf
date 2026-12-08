@@ -19,6 +19,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # configurações isoladas: não mexe nos recentes/tema do usuário
 _APPDATA_TESTE = tempfile.mkdtemp(prefix="nupdf_cfg_")
 os.environ["APPDATA"] = _APPDATA_TESTE
+os.environ["XDG_CONFIG_HOME"] = _APPDATA_TESTE  # Linux
 sys.path.insert(0, str(Path(__file__).parent))
 
 falhas: list[str] = []
@@ -274,12 +275,16 @@ def main() -> int:
     import io
     import json
     exe_falso = b"MZ" + b"1" * 30
+    deb_falso = b"!<arch>\n" + b"2" * 30
     respostas = {
         "versao.json": json.dumps({
             "versao": "9.9.9", "minima": "9.9.9", "data": "2026-10-31", "tamanho": len(exe_falso),
             "url": "https://arquivos.nukt.com.br/atualizacoes/nupdf/Instalador-9.9.9.exe",
-            "sha256": hashlib.sha256(exe_falso).hexdigest(), "novidades": ["Item um", "Item dois"]}).encode(),
+            "sha256": hashlib.sha256(exe_falso).hexdigest(), "novidades": ["Item um", "Item dois"],
+            "linux": {"url": "https://arquivos.nukt.com.br/atualizacoes/nupdf/nupdf_9.9.9_amd64.deb",
+                      "sha256": hashlib.sha256(deb_falso).hexdigest(), "tamanho": len(deb_falso)}}).encode(),
         "Instalador-9.9.9.exe": exe_falso,
+        "nupdf_9.9.9_amd64.deb": deb_falso,
     }
 
     class _Resp(io.BytesIO):
@@ -306,13 +311,50 @@ def main() -> int:
             checar("download só de arquivos.nukt.com.br", False)
         except atualizacao.ErroAtualizacao:
             checar("download só de arquivos.nukt.com.br", True)
+        # Linux: o mesmo versao.json, bloco "linux" (o .deb); o Windows o ignora (acima)
+        atualizacao.LINUX = True
+        rel_l = atualizacao.ultima_release()
+        checar("Linux: lê o .deb do versao.json", rel_l.versao == "9.9.9" and rel_l.tamanho == len(deb_falso)
+               and rel_l.url_instalador.endswith("nupdf_9.9.9_amd64.deb"), str(rel_l))
+        baixado_l = atualizacao.baixar_instalador(rel_l, destino=pasta_dl / "nupdf.deb")
+        checar("Linux: .deb baixado e conferido", baixado_l.read_bytes() == deb_falso)
+        rel.url_instalador, rel.sha256, rel.tamanho = rel_l.url_instalador, "", 0
+        respostas["nupdf_9.9.9_amd64.deb"] = exe_falso  # .exe no lugar do .deb: recusado
+        try:
+            atualizacao.baixar_instalador(rel, destino=pasta_dl / "errado.deb")
+            checar("Linux: só aceita pacote .deb", False)
+        except atualizacao.ErroAtualizacao:
+            checar("Linux: só aceita pacote .deb", True)
+        pend_orig = atualizacao.PASTA_PENDENTE
+        try:
+            atualizacao.PASTA_PENDENTE = pasta_dl / "pendentes"
+            atualizacao.PASTA_PENDENTE.mkdir()
+            for v in ("0.0.1", "999.0.0"):
+                (atualizacao.PASTA_PENDENTE / atualizacao._nome_pendente(v)).write_bytes(deb_falso)
+            atualizacao.instalado, inst_orig = (lambda: True), atualizacao.instalado
+            pend_l = atualizacao.atualizacao_pendente()
+            atualizacao.instalado = inst_orig
+            checar("Linux: .deb pendente mais novo (e apaga sobras)",
+                   pend_l is not None and pend_l.name == "nupdf_999.0.0_amd64.deb"
+                   and not (atualizacao.PASTA_PENDENTE / "nupdf_0.0.1_amd64.deb").exists())
+        finally:
+            atualizacao.PASTA_PENDENTE = pend_orig
+        respostas["versao.json"] = json.dumps({"versao": "9.9.9", "url": "https://x/Instalador.exe"}).encode()
+        try:
+            atualizacao.ultima_release()
+            checar("Linux: versão sem .deb publicado não é oferecida", False)
+        except atualizacao.ErroAtualizacao:
+            checar("Linux: versão sem .deb publicado não é oferecida", True)
     finally:
         atualizacao._abrir = abrir_orig
+        atualizacao.LINUX = sys.platform.startswith("linux")
 
     print("Leitor de PDF padrão:")
     from nupdf import leitor_padrao
     padrao = leitor_padrao.e_padrao()
-    checar("consulta a associação efetiva de .pdf", padrao in (True, False) if sys.platform == "win32" else padrao is None,
+    # Linux: None sem o nupdf.desktop instalado (pasta de desenvolvimento)
+    checar("consulta a associação efetiva de .pdf", padrao in (True, False) if sys.platform == "win32"
+           else padrao in (True, False, None),
            f"{padrao} ({leitor_padrao.leitor_atual() or 'nenhum'})")
 
     print("Certificado / assinatura:")
@@ -349,6 +391,19 @@ def main() -> int:
         checar("titular na validação", res[0].titular == "FULANO DE TESTE")
         checar("1ª assinatura continua cobrindo (incremental)", res[0].cobre_documento, res[0].observacao)
         checar("autoassinado não confiável", not res[0].confiavel)
+        # Linux: certificado A1 em arquivo (.pfx) com a senha
+        from nupdf.assinatura import arquivo as _arq
+        try:
+            _arq.abrir(str(pfx), "errada")
+            checar("A1 em arquivo: senha errada rejeitada", False)
+        except ErroCertificado:
+            checar("A1 em arquivo: senha errada rejeitada", True)
+        cert_a1 = _arq.abrir(str(pfx), "1234")
+        com_a1 = assinar_pdf(doc.dados, ConfigAssinatura(cert_a1.info, pfx=str(pfx), senha_pfx="1234",
+                                                         visivel=True, pagina=0, caixa=(350, 650, 560, 720)))
+        res_a1 = validar(com_a1, buscar_na_internet=False)
+        checar("assinatura com certificado A1 em arquivo (Linux)", len(res_a1) == 1 and res_a1[0].integra
+               and res_a1[0].titular == "FULANO DE TESTE", str([r.observacao for r in res_a1]))
         # PDF com a tabela xref quebrada (objetos deslocados): o pyHanko recusa, o NuPDF
         # reconstrói a estrutura e assina (o conteúdo das páginas não muda)
         k = doc.dados.find(b" 0 obj", len(doc.dados) // 3)

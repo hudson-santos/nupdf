@@ -3,7 +3,8 @@
 Ordem de escolha para o texto novo (família e estilo do trecho original):
   1. a fonte EMBUTIDA no próprio PDF, se tiver todos os caracteres do texto novo -
      fica idêntica (a maioria dos PDFs embute só um subconjunto: as letras usadas);
-  2. a fonte instalada no Windows com o mesmo nome (Arial, Calibri, Times New Roman...);
+  2. a fonte instalada no Windows com o mesmo nome (Arial, Calibri, Times New Roman...) -
+     no Linux, a instalada no sistema (fontconfig);
      Helvetica/Times/Courier (padrão do PDF) usam as fontes internas equivalentes;
   3. baixa e instala a fonte (só para o usuário, sem administrador) do catálogo
      Fontsource (fontes livres do Google Fonts), quando ela existir lá;
@@ -13,6 +14,8 @@ Ordem de escolha para o texto novo (família e estilo do trecho original):
 import json
 import os
 import re
+import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -27,7 +30,10 @@ _BASE14 = {
     "courier": ("cour", "cobo", "coit", "cobi"),
 }
 _SUFIXOS = ("psmt", "mt", "ps")  # TimesNewRomanPSMT, ArialMT (só um deles é removido)
-_DIR_USUARIO = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "Fonts"
+if sys.platform == "win32":
+    _DIR_USUARIO = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "Fonts"
+else:  # Linux: fontes do usuário (fontconfig)
+    _DIR_USUARIO = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "fonts"
 _URL_CATALOGO = "https://api.fontsource.org/v1/fonts/{id}"
 _URL_ARQUIVO = "https://cdn.jsdelivr.net/fontsource/fonts/{id}@latest/latin-{peso}-{estilo}.ttf"
 TIMEOUT = 10
@@ -88,6 +94,9 @@ def _indice_windows() -> dict[str, str]:
     global _indice
     if _indice is not None:
         return _indice
+    if sys.platform != "win32":
+        _indice = _indice_linux()
+        return _indice
     _indice = {}
     try:
         import winreg
@@ -111,6 +120,26 @@ def _indice_windows() -> dict[str, str]:
                 nome = re.sub(r"\((truetype|opentype)\)", "", nome, flags=re.I)
                 _indice.setdefault(_simples(nome), str(caminho))
     return _indice
+
+
+def _indice_linux() -> dict[str, str]:
+    """Mesmo índice ('arialbold' -> arquivo) pelas fontes do fontconfig (fc-list)."""
+    indice: dict[str, str] = {}
+    try:
+        saida = subprocess.run(["fc-list", "--format", "%{family[0]}|%{style[0]}|%{file}\n"],
+                               capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        return indice
+    for linha in saida.splitlines():
+        partes = linha.split("|")
+        if len(partes) != 3 or not partes[2].lower().endswith((".ttf", ".otf")):
+            continue
+        familia, estilo, arquivo = partes
+        estilo = _simples(estilo).replace("oblique", "italic")
+        indice.setdefault(_simples(familia) + estilo, arquivo)
+        if estilo in ("regular", "normal", "book", "roman"):
+            indice.setdefault(_simples(familia), arquivo)
+    return indice
 
 
 def _chaves(fam: str, negrito: bool, italico: bool) -> list[str]:
@@ -157,16 +186,23 @@ def baixar_e_instalar(fam_nome: str, negrito: bool, italico: bool) -> str | None
             _DIR_USUARIO.mkdir(parents=True, exist_ok=True)
             destino.write_bytes(dados)
         rotulo = familia + (" Bold" if peso >= 700 else "") + (" Italic" if estilo == "italic" else "")
-        import winreg
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER,
-                              r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as k:
-            winreg.SetValueEx(k, f"{rotulo} (TrueType)", 0, winreg.REG_SZ, str(destino))
-        try:  # avisa os programas abertos que há fonte nova
-            import ctypes
-            ctypes.windll.gdi32.AddFontResourceW(str(destino))
-            ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001D, 0, 0, 0x0002, 1000, None)
-        except Exception:
-            pass
+        if sys.platform != "win32":
+            # Linux: basta o arquivo em ~/.local/share/fonts; o fc-cache a deixa visível já
+            try:
+                subprocess.run(["fc-cache", "-f", str(_DIR_USUARIO)], capture_output=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        else:
+            import winreg
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER,
+                                  r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as k:
+                winreg.SetValueEx(k, f"{rotulo} (TrueType)", 0, winreg.REG_SZ, str(destino))
+            try:  # avisa os programas abertos que há fonte nova
+                import ctypes
+                ctypes.windll.gdi32.AddFontResourceW(str(destino))
+                ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001D, 0, 0, 0x0002, 1000, None)
+            except Exception:
+                pass
     except Exception:
         return None
     global _indice

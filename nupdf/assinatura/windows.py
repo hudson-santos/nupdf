@@ -9,7 +9,6 @@ o próprio Windows mostra o pedido de senha/PIN.
 import ctypes
 import hashlib
 import sys
-from ctypes import wintypes as wt
 from dataclasses import dataclass
 
 from asn1crypto import x509 as asn1x509
@@ -32,6 +31,8 @@ class CertificadoWindows:
 
 # ---------------------------------------------------------------- API do Windows
 if sys.platform == "win32":
+    from ctypes import wintypes as wt
+
     _crypt32 = ctypes.WinDLL("crypt32.dll", use_last_error=True)
     _ncrypt = ctypes.WinDLL("ncrypt.dll")
     _advapi32 = ctypes.WinDLL("advapi32.dll", use_last_error=True)

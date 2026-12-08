@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -18,6 +19,10 @@ from . import leitor_padrao, tema, ui
 from .config import Config
 from .icones import icone, icone_app, pixmap_logo
 from .versao import NOME_APP, VERSAO
+
+# Linux (Zorin OS/Ubuntu): sem Impressora NuPDF (o sistema já imprime em PDF); a
+# atualização baixa o .deb sozinha, mas só instala quando o usuário clica (pede a senha)
+WINDOWS = sys.platform == "win32"
 
 if TYPE_CHECKING:
     import pymupdf
@@ -42,6 +47,8 @@ def _disco_local(caminho: str) -> bool:
     servidor fora do ar."""
     if caminho.startswith(("\\\\", "//")):
         return False
+    if not WINDOWS:
+        return True
     try:
         import ctypes
         return ctypes.windll.kernel32.GetDriveTypeW(caminho[:3]) in (3, 6)  # DRIVE_FIXED, DRIVE_RAMDISK
@@ -94,7 +101,17 @@ class _LinhaRecente(QFrame):
 
     def abrir_pasta(self):
         # Explorer com o arquivo já selecionado (funciona também em caminhos de rede)
-        subprocess.Popen(f'explorer /select,"{Path(self.caminho)}"')
+        if WINDOWS:
+            subprocess.Popen(f'explorer /select,"{Path(self.caminho)}"')
+            return
+        # Linux: gerenciador de arquivos com o arquivo selecionado (padrão freedesktop)
+        try:
+            subprocess.Popen(["dbus-send", "--session", "--dest=org.freedesktop.FileManager1",
+                              "--type=method_call", "/org/freedesktop/FileManager1",
+                              "org.freedesktop.FileManager1.ShowItems",
+                              f"array:string:{Path(self.caminho).as_uri()}", "string:"])
+        except OSError:
+            subprocess.Popen(["xdg-open", str(Path(self.caminho).parent)])
 
     def enterEvent(self, e):
         self.pasta.show()
@@ -286,7 +303,8 @@ class JanelaPrincipal(QMainWindow):
         self._release_nova = None
         self._mostrar_nova_versao(self.config.get("atualizacao/versao_disponivel", ""))
         if verificar_atualizacao:
-            QTimer.singleShot(2500, self._garantir_agente_impressora)
+            if WINDOWS:
+                QTimer.singleShot(2500, self._garantir_agente_impressora)
             # consulta discreta, no máximo 1x por dia (a hora é conferida de hora em
             # hora, para o NuPDF que fica aberto por dias); nunca abre janela sozinha
             QTimer.singleShot(4000, self._checar_atualizacao_diaria)
@@ -347,6 +365,7 @@ class JanelaPrincipal(QMainWindow):
         self.b_atualizacao = ui.botao("atualizar", "Verificar Atualizações")
         self.b_atualizacao.clicked.connect(self.verificar_atualizacoes)
         lay.addWidget(self.b_atualizacao)
+        b_impressora.setVisible(WINDOWS)
         sobre = ui.botao("info", "Sobre o NuPDF")
         sobre.clicked.connect(self._sobre)
         lay.addWidget(sobre)
@@ -1118,6 +1137,9 @@ class JanelaPrincipal(QMainWindow):
         tarefa = getattr(self, "_tarefa_certificados", None)
         if tarefa is not None and tarefa.isRunning():
             return  # já carregando: ignora cliques repetidos
+        if not WINDOWS:  # Linux: certificado A1 em arquivo, escolhido na própria tela
+            self._abrir_assinatura(aba, [])
+            return
         from .assinatura.windows import listar_certificados
         if getattr(self, "_carregando_certificados", None) is None:
             self._carregando_certificados = ui.CartaoCarregando(self, "Carregando Certificados...")
@@ -1341,7 +1363,10 @@ class JanelaPrincipal(QMainWindow):
         from . import atualizacao
         if atualizacao.eh_mais_nova(versao):
             self.b_nova_versao.setText(f"Nova Versão {versao} Disponível - Atualizar")
-            if atualizacao.atualizacao_pendente() is not None:
+            if atualizacao.atualizacao_pendente() is not None and not WINDOWS:
+                self.b_nova_versao.setToolTip(f"A Versão {versao} já foi Baixada - Clique para Instalar "
+                                              "(o sistema pedirá a sua senha)")
+            elif atualizacao.atualizacao_pendente() is not None:
                 self.b_nova_versao.setToolTip(f"A Versão {versao} já foi Baixada e será Instalada Automaticamente "
                                               "no Próximo Acesso ao NuPDF - Clique para Instalar Agora")
             else:

@@ -15,7 +15,6 @@ import os
 import subprocess
 import sys
 import time
-from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 
@@ -29,6 +28,7 @@ APP_DIR = Path(__file__).resolve().parents[1]
 
 _k32 = ctypes.WinDLL("kernel32", use_last_error=True) if sys.platform == "win32" else None
 if _k32 is not None:
+    from ctypes import wintypes
     _k32.CreateMutexW.restype = wintypes.HANDLE
     _k32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
     _k32.OpenMutexW.restype = wintypes.HANDLE

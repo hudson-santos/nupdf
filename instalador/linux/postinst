@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pré-compila o Python do NuPDF (abre mais rápido na primeira vez). Falha aqui
+# não impede a instalação.
+set -e
+if [ "$1" = "configure" ]; then
+    python3 -m compileall -q /opt/nupdf/main.py /opt/nupdf/nupdf /opt/nupdf/lib >/dev/null 2>&1 || true
+fi
+exit 0

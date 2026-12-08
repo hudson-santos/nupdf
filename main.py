@@ -8,9 +8,19 @@ Instância única por usuário: se o NuPDF já estiver aberto, os arquivos
 recebidos são enviados para a janela existente (abrem em abas novas) e este
 processo termina - é o que acontece ao dar duplo clique em vários PDFs no
 Explorer.
+
+Roda no Windows e no Linux (Zorin OS/Ubuntu): no Linux, os mutex do Windows
+viram travas de arquivo (fcntl) e não há Impressora NuPDF nem identificação de
+app da barra de tarefas.
 """
 
+import os
 import sys
+
+# pacote .deb (Linux): as dependências ficam em /opt/nupdf/lib, ao lado deste arquivo
+_LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")
+if os.path.isdir(_LIB):
+    sys.path.insert(0, _LIB)
 
 if __name__ == "__main__" and "--impressora" in sys.argv:
     # agente da Impressora NuPDF: só escuta o pipe da impressora - sem Qt (leve)
@@ -21,7 +31,7 @@ if __name__ == "__main__" and "--impressora" in sys.argv:
 import getpass
 import json
 import logging
-import os
+import tempfile
 import time
 import traceback
 
@@ -33,12 +43,15 @@ from nupdf.versao import NOME_APP, VERSAO
 
 APP_ID = "NuPDF.App"
 SERVIDOR = f"NuPDF-{getpass.getuser()}"
+WINDOWS = sys.platform == "win32"
 
 
 def _definir_app_id():
     """Mesmo AppUserModelID gravado nos atalhos pelo instalador
     (criar_atalho_appid.ps1) - sem ele, "Fixar na barra de tarefas"
     a partir da janela aberta mostraria o ícone do pythonw.exe."""
+    if not WINDOWS:
+        return
     try:
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
@@ -59,6 +72,8 @@ def _aguardar_primeira_instancia(arquivos: list[str], juntar: bool) -> bool:
     """Vários NuPDFs iniciados juntos (o Explorer abre um por PDF selecionado): o primeiro
     pega o mutex e o segura até fechar; os outros esperam a janela dele ficar pronta e
     entregam os arquivos a ela (True). False: este processo é o primeiro e abre a janela."""
+    if not WINDOWS:
+        return _aguardar_primeira_instancia_linux(arquivos, juntar)
     import ctypes
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
@@ -81,8 +96,35 @@ def _aguardar_primeira_instancia(arquivos: list[str], juntar: bool) -> bool:
 _MUTEX_INICIO = None
 
 
+def _trava(nome: str):
+    """Linux: trava de arquivo exclusiva (o equivalente do mutex nomeado do Windows) -
+    o sistema a solta sozinho quando o processo termina. Devolve o arquivo aberto
+    (manter aberto = manter a trava) ou None se outro processo já a tem."""
+    import fcntl
+    pasta = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    f = open(os.path.join(pasta, f"{nome}-{getpass.getuser()}.lock"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def _aguardar_primeira_instancia_linux(arquivos: list[str], juntar: bool) -> bool:
+    global _MUTEX_INICIO  # fica aberto (e nosso) enquanto este processo viver
+    _MUTEX_INICIO = _trava("nupdf-inicio")
+    inicio = time.monotonic()
+    while _MUTEX_INICIO is None and time.monotonic() - inicio < 20:
+        if _enviar_para_instancia_aberta(arquivos, juntar):
+            return True
+        time.sleep(0.2)
+        _MUTEX_INICIO = _trava("nupdf-inicio")  # o primeiro terminou sem abrir a janela
+    return False
+
+
 MARCA_JUNTAR = "#JUNTAR"  # 1ª linha da mensagem para a instância aberta: abrir a tela de juntar
-_FILA_JUNTAR = os.path.join(os.environ.get("TEMP", "."), f"nupdf_juntar_{getpass.getuser()}.txt")
+_FILA_JUNTAR = os.path.join(tempfile.gettempdir(), f"nupdf_juntar_{getpass.getuser()}.txt")
 
 
 def _reunir_para_juntar(arquivos: list[str]) -> list[str] | None:
@@ -90,7 +132,6 @@ def _reunir_para_juntar(arquivos: list[str]) -> list[str] | None:
     selecionado, quase ao mesmo tempo. Cada um anota o seu arquivo numa fila; o primeiro
     (que pega o mutex) espera a fila parar de crescer e devolve todos - os outros
     terminam (None)."""
-    import ctypes
     for _ in range(50):  # anota na fila (outro processo pode estar gravando)
         try:
             with open(_FILA_JUNTAR, "a", encoding="utf-8") as f:
@@ -98,14 +139,22 @@ def _reunir_para_juntar(arquivos: list[str]) -> list[str] | None:
             break
         except OSError:
             time.sleep(0.02)
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.CreateMutexW.restype = ctypes.c_void_p
-    k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
-    k32.CloseHandle.argtypes = [ctypes.c_void_p]
-    mutex = k32.CreateMutexW(None, False, "Local\\NuPDF-Juntar")
-    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS: outro processo reúne a lista
-        k32.CloseHandle(mutex)
-        return None
+    if WINDOWS:
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        mutex = k32.CreateMutexW(None, False, "Local\\NuPDF-Juntar")
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS: outro processo reúne a lista
+            k32.CloseHandle(mutex)
+            return None
+        soltar = lambda: k32.CloseHandle(mutex)  # noqa: E731
+    else:
+        trava = _trava("nupdf-juntar")
+        if trava is None:  # outro processo reúne a lista
+            return None
+        soltar = trava.close
     try:
         tamanho, parado_desde, inicio = -1, time.monotonic(), time.monotonic()
         while time.monotonic() - inicio < 6:
@@ -122,7 +171,7 @@ def _reunir_para_juntar(arquivos: list[str]) -> list[str] | None:
         except OSError:
             linhas = list(arquivos)
     finally:
-        k32.CloseHandle(mutex)
+        soltar()
     vistos, saida = set(), []
     for c in linhas:
         if os.path.normcase(c) not in vistos:
@@ -233,6 +282,8 @@ def main() -> int:
     _definir_app_id()
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
+    if not WINDOWS:
+        app.setDesktopFileName("nupdf")  # ícone e agrupamento pelo nupdf.desktop
     arquivos = _arquivos_da_linha_de_comando()
     juntar = _pediu_juntar()
     if juntar:
@@ -243,7 +294,8 @@ def main() -> int:
         return 0
     if _aguardar_primeira_instancia(arquivos, juntar):
         return 0
-    if _instalar_atualizacao_pendente(arquivos):
+    # Linux: a instalação pede a senha de administrador - só quando o usuário clica em atualizar
+    if WINDOWS and _instalar_atualizacao_pendente(arquivos):
         return 0
     arquivos = _arquivos_apos_atualizacao() + arquivos
 
