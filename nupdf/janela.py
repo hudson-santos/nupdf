@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QFrame, QHBox
 
 from . import leitor_padrao, tema, ui
 from .config import Config
-from .icones import icone, icone_app, pixmap_logo
+from .icones import icone, icone_app
 from .versao import NOME_APP, VERSAO
 
 # Linux (Zorin OS/Ubuntu): sem Impressora NuPDF (o sistema já imprime em PDF); a
@@ -366,9 +366,6 @@ class JanelaPrincipal(QMainWindow):
         self.b_atualizacao.clicked.connect(self.verificar_atualizacoes)
         lay.addWidget(self.b_atualizacao)
         b_impressora.setVisible(WINDOWS)
-        sobre = ui.botao("info", "Sobre o NuPDF")
-        sobre.clicked.connect(self._sobre)
-        lay.addWidget(sobre)
         return topo
 
     def _criar_ferramentas(self) -> QWidget:
@@ -1390,26 +1387,6 @@ class JanelaPrincipal(QMainWindow):
 
     def _tela_cheia(self):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
-
-    def _sobre(self):
-        caixa = QMessageBox(self)
-        caixa.setWindowTitle(f"Sobre o {NOME_APP}")
-        caixa.setIconPixmap(pixmap_logo(64))
-        descricao = "Leia PDFs, Copie Dados e Assine Digitalmente com Certificado ICP-Brasil."
-        caixa.setText(
-            f"<h3>{NOME_APP} {VERSAO}</h3>"
-            f'<p style="white-space:nowrap;">{descricao}</p>')
-        # a caixa padrão limita a largura do texto; alarga para a descrição caber numa linha
-        rotulo = caixa.findChild(QLabel, "qt_msgbox_label")
-        if rotulo is not None:
-            rotulo.setMinimumWidth(rotulo.fontMetrics().horizontalAdvance(descricao) + 24)
-        ok = caixa.addButton(QMessageBox.Ok)
-        ok.setObjectName("primario")  # cor de destaque, como os demais botões principais
-        ok.style().unpolish(ok)  # reaplica o QSS com o novo objectName
-        ok.style().polish(ok)
-        ok.setMinimumWidth(90)
-        ok.setCursor(Qt.PointingHandCursor)
-        caixa.exec()
 
     # ================================================================== arrastar e soltar
     def dragEnterEvent(self, e):

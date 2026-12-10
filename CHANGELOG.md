@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.27.2] - 2026-12-10
+
+### Changed
+- Removidos o botão "Sobre o NuPDF" da barra superior e a janela "Sobre" - a versão continua
+  no título da janela.
+
 ## [1.27.1] - 2026-12-08
 
 ### Changed
