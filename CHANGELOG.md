@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.27.4] - 2026-12-15
+
+### Changed
+- Imagens da listagem na Microsoft Store (pasta ms/) geradas de novo com a interface atual
+  (sem tema escuro, "Sobre" e editores).
+
 ## [1.27.3] - 2026-12-15
 
 ### Removed
