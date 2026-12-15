@@ -168,51 +168,6 @@ def main() -> int:
     checar("excluir página: salvar limpa a pendência", doc_sem.pendencias_herdadas == [])
     doc_sem.fechar()
 
-    print("Editor de PDF / Metadados:")
-    from nupdf import edicao
-    import pymupdf as _pe
-    try:
-        ed = Documento(str(pdf))
-        alvo = next(w for w in ed.palavras(0) if len(w[4]) >= 4)[4]  # uma palavra do PDF de teste
-        dados_ed, n_ed = ed.com_edicao(lambda c: edicao.substituir_todos(c, alvo, "TROCADO"), {})
-        ed2 = Documento(str(pdf), dados=dados_ed, conteudo_editado=True)
-        checar("localizar e substituir", n_ed >= 1 and "TROCADO" in ed2.texto_pagina(0)
-               and alvo not in ed2.texto_pagina(0), f"{alvo!r} x{n_ed}")
-        r_alvo = ed2.doc[0].search_for("TROCADO")[0]
-        dados_ed, _ = ed2.com_edicao(lambda c: edicao.remover_texto(c, 0, [r_alvo]), {})
-        checar("remover texto", "TROCADO" not in Documento(str(pdf), dados=dados_ed).texto_pagina(0))
-        dados_ed, _ = ed.com_edicao(lambda c: edicao.inserir_texto(c, 0, _pe.Point(72, 760), "Inclusão ç",
-                                                                    10), {})
-        checar("inserir texto (com acento)", "Inclusão ç" in Documento(str(pdf), dados=dados_ed).texto_pagina(0))
-        dados_ed, _ = ed.com_edicao(lambda c: edicao.remover_area(c, 0, _pe.Rect(0, 0, 612, 400)), {})
-        checar("remover área", Documento(str(pdf), dados=dados_ed).doc[0].get_text("text", clip=_pe.Rect(
-            0, 0, 612, 395)).strip() == "")
-        dados_ed, _ = ed.com_edicao(lambda c: edicao.alterar_metadados(c, {"title": "Título Novo",
-                                                                             "author": "Autor"}), {})
-        meta_ed = Documento(str(pdf), dados=dados_ed).doc.metadata
-        checar("alterar metadados", meta_ed["title"] == "Título Novo" and meta_ed["author"] == "Autor"
-               and meta_ed["modDate"].startswith("D:"))
-        ed.fechar()
-        # mesma fonte do documento: nomes do PDF -> família/estilo; Arial do Windows
-        from nupdf import fontes as _fo
-        checar("nome da fonte do PDF", [_fo.familia_e_estilo(n) for n in ("ABC+Arial-BoldMT", "TimesNewRomanPSMT")]
-               == [("arial", True, False), ("timesnewroman", False, False)]
-               and _fo.nome_familia("XYZ+OpenSans-SemiBold") == "Open Sans")
-        arial = _fo.fonte_windows("arial", False, False)
-        if arial:
-            _d = _pe.open()
-            _d.new_page().insert_text((72, 100), "Valor antigo", fontname="FA", fontfile=arial, fontsize=12)
-            _d.subset_fonts()
-            doc_a = Documento(str(pdf), dados=_d.tobytes())
-            _r = doc_a.doc[0].search_for("antigo")
-            dados_a, _ = doc_a.com_edicao(lambda c: edicao.substituir_texto(c, 0, _r, "novo çã"), {})
-            fontes_a = {s["font"] for b in _pe.open(stream=dados_a)[0].get_text("dict")["blocks"]
-                        for l in b.get("lines", []) for s in l["spans"] if "novo" in s["text"]}
-            checar("texto trocado com a mesma fonte do PDF (Arial)", any("Arial" in f for f in fontes_a),
-                   f"{fontes_a} / {doc_a.avisos_fonte}")
-    except Exception as e:
-        checar("editor de PDF", False, f"{e.__class__.__name__}: {e}")
-
     print("Impressão:")
     from nupdf import impressora_win as _iw
     _dm = bytearray(220)  # DEVMODE sintético: só os campos usados pelo NuPDF

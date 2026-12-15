@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.27.3] - 2026-12-15
+
+### Removed
+- Editor de PDF (Beta): saíram o painel e as ferramentas Remover Área, Remover Texto
+  Selecionado, Inserir Texto, Substituir Texto Selecionado e Localizar/Substituir Todos.
+- Editor de Metadados: saiu o painel de edição de título, autor, assunto, palavras-chave,
+  aplicativo e produtor - os metadados continuam visíveis no painel Propriedades.
+
 ## [1.27.2] - 2026-12-10
 
 ### Changed
