@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.5] - 2026-12-22
+
+### Changed
+- Painel Assinaturas Digitais: removido o texto "Alterações Permitidas Após Assinatura.", que
+  aparecia quando o PDF recebia outra assinatura. Os avisos de documento modificado, cadeia não
+  reconhecida e assinatura inválida continuam.
+
 ## [1.27.4] - 2026-12-15
 
 ### Changed

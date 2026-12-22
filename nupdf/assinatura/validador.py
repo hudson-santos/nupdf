@@ -162,7 +162,6 @@ def _tem_campo_de_assinatura(dados: bytes) -> bool:
 
 def validar(dados: bytes, buscar_na_internet: bool = True) -> list[ResultadoAssinatura]:
     from pyhanko.pdf_utils.reader import PdfFileReader
-    from pyhanko.sign.diff_analysis import ModificationLevel
 
     # sem campo de assinatura não há o que validar - e o pyHanko nem é chamado, o que
     # evita erro de leitura ("Parse error...") em PDF malformado que não é assinado
@@ -197,17 +196,14 @@ def validar(dados: bytes, buscar_na_internet: bool = True) -> list[ResultadoAssi
             integra = bool(st.intact and st.valid)
             confiavel = bool(st.trusted)
             # como no Adobe: alterações permitidas depois da assinatura (outras
-            # assinaturas, carimbos, preenchimento) não a invalidam
-            nivel_mod = st.modification_level
-            cobre = bool(st.docmdp_ok) or nivel_mod is None
+            # assinaturas, carimbos, preenchimento) não a invalidam nem geram aviso
+            cobre = bool(st.docmdp_ok) or st.modification_level is None
             data = st.timestamp_validity.timestamp if st.timestamp_validity else st.signer_reported_dt
             obs = []
             if not confiavel:
                 obs.append("Cadeia de Certificação Não Reconhecida.")
             if not cobre:
                 obs.append("Documento Modificado Após Assinatura.")
-            elif nivel_mod not in (None, ModificationLevel.NONE):
-                obs.append("Alterações Permitidas Após Assinatura.")
             topo = _topo_da_cadeia(sig, intermediarias + raizes) if not confiavel else None
             resultados.append(ResultadoAssinatura(
                 sig.field_name, titular, documento, emissor, data, integra, confiavel, cobre,

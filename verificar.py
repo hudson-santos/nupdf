@@ -345,6 +345,7 @@ def main() -> int:
         checar("assinaturas íntegras", all(r.integra for r in res), str([r.observacao for r in res]))
         checar("titular na validação", res[0].titular == "FULANO DE TESTE")
         checar("1ª assinatura continua cobrindo (incremental)", res[0].cobre_documento, res[0].observacao)
+        checar("2ª assinatura não gera aviso na 1ª", "Após Assinatura" not in res[0].observacao, res[0].observacao)
         checar("autoassinado não confiável", not res[0].confiavel)
         # Linux: certificado A1 em arquivo (.pfx) com a senha
         from nupdf.assinatura import arquivo as _arq
