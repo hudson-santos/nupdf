@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.27.7] - 2026-12-29
+
+### Fixed
+- F11: ao sair da tela cheia, a janela volta como estava antes - maximizada continua
+  maximizada, em vez de voltar em tamanho normal.
+
 ## [1.27.6] - 2026-12-29
 
 ### Fixed

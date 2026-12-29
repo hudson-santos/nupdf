@@ -457,6 +457,13 @@ def main() -> int:
             checar("minimizada volta " + ("maximizada" if estado == Qt.WindowMaximized else "em tamanho normal"),
                    not jan.isMinimized() and jan.isMaximized() == (estado == Qt.WindowMaximized),
                    str(jan.windowState()))
+            jan.setWindowState(estado)
+            jan._tela_cheia()
+            cheia = jan.isFullScreen()
+            jan._tela_cheia()
+            checar("F11 volta " + ("maximizada" if estado == Qt.WindowMaximized else "em tamanho normal"),
+                   cheia and not jan.isFullScreen() and jan.isMaximized() == (estado == Qt.WindowMaximized),
+                   str(jan.windowState()))
         jan.resize(1280, 800)
         jan.show()
         jan.abrir_arquivo(str(pasta / "assinado.pdf"))

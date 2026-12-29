@@ -1251,7 +1251,8 @@ class JanelaPrincipal(QMainWindow):
         DialogoAtualizacao(self, release=self._release_nova, iniciar=True).exec()
 
     def _tela_cheia(self):
-        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        # só liga/desliga a "tela cheia": ao sair, volta maximizada se estava assim antes
+        self.setWindowState(self.windowState() ^ Qt.WindowFullScreen)
 
     # ================================================================== arrastar e soltar
     def dragEnterEvent(self, e):
