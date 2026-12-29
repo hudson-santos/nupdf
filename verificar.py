@@ -450,6 +450,13 @@ def main() -> int:
         from nupdf.janela import JanelaPrincipal
         app = QApplication.instance() or QApplication([])
         jan = JanelaPrincipal()
+        from PySide6.QtCore import Qt
+        for estado in (Qt.WindowMaximized, Qt.WindowNoState):
+            jan.setWindowState(estado | Qt.WindowMinimized)
+            jan.trazer_para_frente()
+            checar("minimizada volta " + ("maximizada" if estado == Qt.WindowMaximized else "em tamanho normal"),
+                   not jan.isMinimized() and jan.isMaximized() == (estado == Qt.WindowMaximized),
+                   str(jan.windowState()))
         jan.resize(1280, 800)
         jan.show()
         jan.abrir_arquivo(str(pasta / "assinado.pdf"))

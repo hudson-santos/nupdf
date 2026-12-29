@@ -211,10 +211,7 @@ def _iniciar_servidor(janela) -> QLocalServer:
 
         def fim():
             ler()
-            if janela.isMinimized():
-                janela.showNormal()
-            janela.raise_()
-            janela.activateWindow()
+            janela.trazer_para_frente()
             linhas = [l.strip() for l in buffer.decode("utf-8", "ignore").splitlines() if l.strip()]
             if linhas and linhas[0] == MARCA_JUNTAR:
                 QTimer.singleShot(0, lambda: janela.juntar_pdfs(linhas[1:]))

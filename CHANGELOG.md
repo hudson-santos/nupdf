@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.27.6] - 2026-12-29
+
+### Fixed
+- Abrir outro PDF (ou "Juntar PDFs com NuPDF") com o NuPDF minimizado: a janela volta como
+  estava antes de minimizar - maximizada continua maximizada, em vez de voltar em tamanho normal.
+
 ## [1.27.5] - 2026-12-22
 
 ### Changed

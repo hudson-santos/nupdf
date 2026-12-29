@@ -1123,6 +1123,14 @@ class JanelaPrincipal(QMainWindow):
         tarefa.start()
 
     # ================================================================== diversos
+    def trazer_para_frente(self):
+        """Mostra a janela na frente das outras. Minimizada, volta como estava antes: só o
+        "minimizada" sai do estado - showNormal() perderia o "maximizada"."""
+        if self.isMinimized():
+            self.setWindowState(self.windowState() & ~Qt.WindowMinimized)
+        self.raise_()
+        self.activateWindow()
+
     def verificar_atualizacoes(self):
         from .dialogo_atualizacao import DialogoAtualizacao
         DialogoAtualizacao(self).exec()
@@ -1131,10 +1139,7 @@ class JanelaPrincipal(QMainWindow):
     def juntar_pdfs(self, arquivos: list[str] | None = None):
         """Tela "Juntar PDFs" (botão do topo ou menu de contexto do Windows): ordena e
         une os arquivos; o PDF gerado abre numa aba."""
-        if self.isMinimized():
-            self.showNormal()
-        self.raise_()
-        self.activateWindow()
+        self.trazer_para_frente()
         from .juntar import DialogoJuntar
         dlg = DialogoJuntar(arquivos, self)
         if dlg.exec() != QDialog.Accepted or not dlg.destino:
