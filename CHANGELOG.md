@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.8] - 2026-12-30
+
+### Changed
+- Painel Assinaturas Digitais: removido o texto "Documento Modificado Após Assinatura.". Os
+  avisos de assinatura inválida (conteúdo assinado adulterado) e de cadeia não reconhecida
+  continuam.
+
 ## [1.27.7] - 2026-12-29
 
 ### Fixed

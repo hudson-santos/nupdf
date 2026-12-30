@@ -347,6 +347,22 @@ def main() -> int:
         checar("1ª assinatura continua cobrindo (incremental)", res[0].cobre_documento, res[0].observacao)
         checar("2ª assinatura não gera aviso na 1ª", "Após Assinatura" not in res[0].observacao, res[0].observacao)
         checar("autoassinado não confiável", not res[0].confiavel)
+        # texto acrescentado depois de assinar: detectado, mas sem aviso no painel; já o
+        # conteúdo assinado adulterado continua dando "Assinatura inválida"
+        import pymupdf as _pa
+        arq_mod = pasta / "modificado.pdf"
+        arq_mod.write_bytes(assinado)
+        d_mod = _pa.open(str(arq_mod))
+        d_mod[0].insert_text((72, 700), "incluído depois")
+        d_mod.saveIncr()
+        d_mod.close()
+        r_mod = validar(arq_mod.read_bytes(), buscar_na_internet=False)[0]
+        checar("modificado após assinatura: detectado, sem aviso", r_mod.integra and not r_mod.cobre_documento
+               and "Modificado" not in r_mod.observacao, r_mod.observacao)
+        adulterado = bytearray(assinado)
+        adulterado[12] ^= 1  # dentro do trecho assinado (comentário binário do cabeçalho)
+        r_adu = validar(bytes(adulterado), buscar_na_internet=False)[0]
+        checar("conteúdo assinado adulterado: inválida", r_adu.nivel == "erro", r_adu.observacao)
         # Linux: certificado A1 em arquivo (.pfx) com a senha
         from nupdf.assinatura import arquivo as _arq
         try:

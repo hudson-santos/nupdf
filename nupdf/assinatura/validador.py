@@ -196,14 +196,13 @@ def validar(dados: bytes, buscar_na_internet: bool = True) -> list[ResultadoAssi
             integra = bool(st.intact and st.valid)
             confiavel = bool(st.trusted)
             # como no Adobe: alterações permitidas depois da assinatura (outras
-            # assinaturas, carimbos, preenchimento) não a invalidam nem geram aviso
+            # assinaturas, carimbos, preenchimento) não a invalidam. As não permitidas ficam
+            # só em `cobre_documento`: o painel não mostra aviso de documento modificado
             cobre = bool(st.docmdp_ok) or st.modification_level is None
             data = st.timestamp_validity.timestamp if st.timestamp_validity else st.signer_reported_dt
             obs = []
             if not confiavel:
                 obs.append("Cadeia de Certificação Não Reconhecida.")
-            if not cobre:
-                obs.append("Documento Modificado Após Assinatura.")
             topo = _topo_da_cadeia(sig, intermediarias + raizes) if not confiavel else None
             resultados.append(ResultadoAssinatura(
                 sig.field_name, titular, documento, emissor, data, integra, confiavel, cobre,
